@@ -296,10 +296,13 @@ const NEAR: [(&str, &str); 10] = [("metal", "solidmetal"), ("wood", "wood"), ("p
 fn surface<'a>(g: &'a HashMap<String, Step>, kind: &str) -> Option<&'a Step> { g.get(kind).or_else(|| g.get(NEAR.iter().find(|n| kind.starts_with(n.0))?.1)).or_else(|| g.get("default")).or_else(|| g.get("concrete")) }
 
 impl Sound {
+    fn known(dir: &Path) -> Option<Info> { std::fs::read(dir.join("sounds.json")).ok().and_then(|b| serde_json::from_slice(&b).map_err(|e| eprintln!("sounds.json: {e}")).ok()) }
+    /// Reads anew which sounds there are: when the program is started for the first time, or after an update of the game, they are only made while it is open.
+    pub fn learn(&mut self) { self.info = Sound::known(&self.dir); }
     pub fn new(home: &Path) -> Sound {
         let ((orders, take), live) = (channel(), Arc::new(AtomicUsize::new(0)));
         let dir = home.join("cache/sounds");
-        let info = std::fs::read(dir.join("sounds.json")).ok().and_then(|b| serde_json::from_slice(&b).map_err(|e| eprintln!("sounds.json: {e}")).ok());
+        let info = Sound::known(&dir);
         let rays = std::fs::read_to_string(home.join("cache/rays.txt")).map_or(true, |t| t.trim() != "0");
         Sound { broke: HashSet::new(), dir, info, kept: Default::default(), waiting: Default::default(), orders, live: live.clone(), tick: 0.0, volume: 0.5, last: vec![], dice: 1, stream: None, played: 0, refused: 0, ear: Vec3::ZERO, paced: 1.0, beds: [(0.0, 0.0, false); 3], heard: 0.0, rays, chosen: rays, space: None, building: None, tracer: None, count: 0, mixer: Some(Mixer { orders: take, voices: vec![], rate: 48000.0, eye: Vec3::ZERO, dir: Vec3::Z, loud: 0.5, now_loud: 0.5, level: 0.0, live, beds: Default::default(), pace: 1.0, now_pace: 1.0, music: None, hall: Hall::new(), wet: vec![], sky: (1.0, Vec3::ZERO), mix: vec![] }) }
     }

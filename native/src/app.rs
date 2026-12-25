@@ -916,7 +916,7 @@ impl App {
         self.look();
         if let Some(f) = self.picked.as_ref().and_then(|p| p.try_recv().ok()) { self.picked = None; if let Some(f) = f { self.open_file(f); } }
         if let Mode::Preparing(w) = &self.mode { match w.result() {
-            Some(Ok(())) if self.stage.is_none() => { self.mode = Mode::Shelf; match Stage::new(&self.home) { Ok(s) => self.stage = Some(s), Err(e) => self.shelf.note = format!("{e:#}") } if let Some(s) = &mut self.stage { s.weather = self.weather; s.quality = self.quality; } if self.weather.on { self.sound.weather(&self.home); } self.listed(); }
+            Some(Ok(())) if self.stage.is_none() => { self.mode = Mode::Shelf; self.sound.learn(); match Stage::new(&self.home) { Ok(s) => self.stage = Some(s), Err(e) => self.shelf.note = format!("{e:#}") } if let Some(s) = &mut self.stage { s.weather = self.weather; s.quality = self.quality; } if self.weather.on { self.sound.weather(&self.home); } self.listed(); }
             Some(Ok(())) => self.mode = Mode::Shelf, Some(Err(e)) => { self.shelf.note = e; self.mode = Mode::Shelf; } None => {}
         } }
         let page = self.load();
