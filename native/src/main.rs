@@ -100,7 +100,9 @@ extern "system" fn told(_: u32, kind: u32, _: u32, severity: u32, _: i32, text: 
 }
 
 fn open(events: &ActiveEventLoop, title: &str, size: (u32, u32), visible: bool, debug: bool) -> Result<Screen> {
-    let attributes = Window::default_attributes().with_title(title).with_inner_size(winit::dpi::PhysicalSize::new(size.0, size.1)).with_visible(visible);
+    use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows}; // the icon is in the program itself, see build.rs
+    let icon = |n: u32| winit::window::Icon::from_resource(1, Some(winit::dpi::PhysicalSize::new(n, n))).ok();
+    let attributes = Window::default_attributes().with_title(title).with_inner_size(winit::dpi::PhysicalSize::new(size.0, size.1)).with_visible(visible).with_window_icon(icon(16)).with_taskbar_icon(icon(48));
     let (window, config) = DisplayBuilder::new().with_window_attributes(Some(attributes)).build(events, ConfigTemplateBuilder::new().with_depth_size(0), |mut c| c.next().unwrap()).map_err(|e| anyhow!("{e}"))?;
     let window = window.context("no window")?;
     let display = config.display();

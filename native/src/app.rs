@@ -204,7 +204,8 @@ pub struct App {
     /// The picture on the page of a movie, while nothing changes.
     still: Option<Still>,
     /// In which scene of a film, when in it, and how far away the lens was sharp last.
-    focused: (usize, f64, Option<f32>),
+    focused: (usize, f64, Option<f32>), /// For `until`: since when, the last picture, and how long each took.
+    bench: Option<(Instant, Instant, Vec<f32>)>,
     film_on: bool, stats: String, counted: (Instant, u32, f32), misses: usize, film_eyes: bool, note: Option<(String, Instant)>, pub result: Result<()>, dropping: bool, volume: f32, first: Option<String>, scene: bool, script: std::collections::VecDeque<String>,
     /// The weather that was chosen last, and when it was changed: it is written down once it has been left alone for a moment.
     quality: Quality, weather: Weather, saved: Option<Instant>,
@@ -249,12 +250,14 @@ impl App {
             quality: std::fs::read_to_string(home.join("cache/quality.txt")).ok().and_then(|q| q.trim().parse::<usize>().ok()).and_then(|q| QUALITIES.get(q)).map_or(Quality::Normal, |q| q.0), weather: Weather::read(&home), saved: None, studio: None, tune: None, second: None, melt: None,
             script: after("--script").map(|s| s.split(';').map(|x| x.trim().to_string()).collect()).unwrap_or_default(), habit: Habit::read(&home), unsaved: None, slowest: vec![], tidy: 0, dressed: None, icons: Default::default(), sharp: 0, saving: 0, room: 0, warm: None, change: None, args, version: String::new(), screen: None, egui: None, stage: None, sound, mode: Mode::Shelf, scan: None, picked: None, wanted: None, changed: None, looked: (Instant::now(), None), ahead: None, camera: Camera { eye: Vec3::ZERO, dir: Vec3::Z, fov: 73.74, aspect: 1.0, near: 0.05, far: 1200.0, hands: crate::world::HANDS, roll: 0.0 }, last: Instant::now(), scope: 0.0, rival: None,
             shelf: Shelf { board: None, sure_take: String::new(), bare: vec![], side: 2, notes: library::Notes::read(&home), starred: false, whole: std::fs::read_to_string(home.join("cache/whole.txt")).map_or(true, |t| t.trim() != "0"), career: None, seek: String::new(), films: Movie::list(&home), sure: None, all: None, all_note: Default::default(), folders: View::default(), trouble: Default::default(), changing: false, tab: Tab::Demos, demos: vec![], maps: vec![], map: String::new(), file: String::new(), note: String::new(), scanning: true, highlights: None, query: Query::default(), who: String::new(), people: vec![], chosen: vec![], choosing: false, arming: false, found: vec![], picked: HashSet::new(), unfolded: HashSet::new(), dots: vec![], drawing: Default::default(), names: Default::default(), order: Order::New, stale: true, known: 0, asked: Instant::now() },
-            begin: None, play: None, scripted_play: scripted, still: None, focused: (usize::MAX, 0.0, None), film_on: false, stats: String::new(), counted: (Instant::now(), 0, 0.0), misses: 0, film_eyes: false, note: None, result: Ok(()), dropping: false, volume, first, scene: false, home,
+            begin: None, play: None, scripted_play: scripted, still: None, focused: (usize::MAX, 0.0, None), bench: None, film_on: false, stats: String::new(), counted: (Instant::now(), 0, 0.0), misses: 0, film_eyes: false, note: None, result: Ok(()), dropping: false, volume, first, scene: false, home,
         }
     }
 
     fn setup(&mut self, events: &ActiveEventLoop) -> Result<()> {
-        let s = open(events, tr!("Demo Viewer", "데모 상영실"), (1600, 900), true, self.args.iter().any(|a| a == "--debug"))?;
+        // `--size <w>x<h>`: how large the window opens.
+        let size = self.args.iter().skip_while(|a| *a != "--size").nth(1).and_then(|a| a.split_once('x')).and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).unwrap_or((1600, 900));
+        let s = open(events, tr!("Demo Viewer", "데모 상영실"), size, true, self.args.iter().any(|a| a == "--debug"))?;
         let _ = s.surface.set_swap_interval(&s.context, if self.args.iter().any(|a| a == "--fast") { SwapInterval::DontWait } else { SwapInterval::Wait(NonZeroU32::new(1).unwrap()) });
         let display = s.context.display();
         let glow = Arc::new(unsafe { egui_glow::glow::Context::from_loader_function(|n| display.get_proc_address(&std::ffi::CString::new(n).unwrap()) as *const _) });
@@ -869,6 +872,7 @@ impl App {
             "watch" if !matches!(mode, Mode::Watching(_)) => script.push_front(step),
             "shelf" if !matches!(mode, Mode::Shelf) => script.push_front(step),
             "end" if !matches!(mode, Mode::Watching(w) if !w.playing) => script.push_front(step),
+            "until" => script.push_front(step), // see below, where the demo is
             "wait" => { let n: i32 = with.parse().unwrap_or(1); if n > 1 { script.push_front(format!("wait {}", n - 1)); } }
             "move" => events.push(egui::Event::PointerMoved(at())),
             "click" => { events.push(egui::Event::PointerMoved(at())); script.push_front(format!("up {with}")); script.push_front(format!("down {with}")); }
@@ -1006,6 +1010,11 @@ if !a.placed && settled && gfx::clean() && matches!(a.work.result(), Some(Ok(())
         if let Some(n) = self.script.front().and_then(|s| s.strip_prefix("push ")).and_then(|s| s.parse::<f32>().ok()) { if let Mode::Watching(w) = &mut self.mode { w.push = n; w.dirty = true; } self.script.pop_front(); }
         if let Some(n) = self.script.front().and_then(|s| s.strip_prefix("seek ")).and_then(|s| s.parse::<f64>().ok()) { if let Mode::Watching(w) = &mut self.mode { w.playing = false; w.tick = n; w.dirty = true; } self.script.pop_front(); }
         if self.script.front().is_some_and(|s| s == "files") { if let Some(b) = &self.shelf.board { if let Some(s) = &b.sum { println!("files: {:?}", crate::tabs::write(s, &self.home.join("exports/test"))); } } self.script.pop_front(); }
+        // `until <tick>`: goes on until then, and says how many pictures there were and how long the slowest took.
+        if let Some(n) = self.script.front().and_then(|s| s.strip_prefix("until ")).and_then(|s| s.parse::<f64>().ok()) { if let Mode::Watching(w) = &self.mode {
+            let now = Instant::now(); let b = self.bench.get_or_insert((now, now, vec![])); if now > b.1 { b.2.push((now - b.1).as_secs_f32() * 1000.0); } b.1 = now;
+            if w.tick >= n || !w.playing { let (begun, _, mut l) = self.bench.take().unwrap(); l.sort_by(f32::total_cmp); let t = begun.elapsed().as_secs_f32(); println!("until {n}: {} pictures in {t:.1} s, {:.0} a second, 1% take longer than {:.1} ms, longest {:.0} ms", l.len(), l.len() as f32 / t, l.get(l.len() * 99 / 100).unwrap_or(&0.0), l.last().unwrap_or(&0.0)); self.script.pop_front(); }
+        } }
         if let Some(n) = self.script.front().and_then(|s| s.strip_prefix("goto ")).map(str::to_string) { if let Mode::Watching(w) = &mut self.mode { println!("goto {n}: {:?}, keys shown from now on", ui::moment(&w.demo, &n)); w.press = true; } self.script.pop_front(); }
         if let Some(n) = self.script.front().and_then(|s| s.strip_prefix("page ")).map(str::to_string) { if let Some(b) = self.shelf.board.as_mut().filter(|b| b.sum.is_some()) { b.more.tab = crate::tabs::TABS[n.parse::<usize>().unwrap_or(0).min(7)].0; self.script.pop_front(); } else { self.script.push_front("wait 2".into()); } }
         if let Some(n) = self.script.front().and_then(|s| s.strip_prefix("bare ")).map(str::to_string) { if self.stage.is_some() && matches!(self.mode, Mode::Shelf) { let (m, t) = n.split_once(',').unwrap_or((&n, "2")); acts.push(Act::Bare(m.into(), t.parse().unwrap_or(2))); self.script.pop_front(); } else { self.script.push_front("wait 2".into()); } }

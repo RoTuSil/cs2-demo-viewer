@@ -1,3 +1,5 @@
+<img src="assets/icon.svg" width="104" align="right" alt="">
+
 # CS2 Demo Viewer
 
 Plays CS2 and CS:GO demos in 3D, in a program of its own. Maps, models, animations, sounds, weapon skins, stickers, charms, knives, gloves and agents are read from the CS2 installed on your computer. You can watch from any player's eyes, from a bodycam, or freely; search all your demos for highlights; and cut frag movies.
@@ -21,7 +23,7 @@ The code is under the [MIT licence](LICENSE); what it builds on is listed in [TH
 ## What you need
 
 - Windows 10 or 11 (64-bit) and CS2 installed through Steam
-- A graphics card with OpenGL 4.6. Developed and tested on one computer only, with an NVIDIA card with 8 GB
+- A graphics card with OpenGL 4.6. Developed and tested on one computer only, with an RTX 3070
 - Free disk space: 0.5 to 3 GB for every map you open, and about 17% of the size of every demo
 - [FFmpeg](https://ffmpeg.org) for exporting videos and reading music: `ffmpeg.exe` in a folder on the PATH, or in `C:\ffmpeg`
 
@@ -101,6 +103,19 @@ Exporting in 4K with motion blur takes long, because every picture is drawn 4 to
 
 "Fast" draws smaller and enlarges it. "Normal" is close to the game. "Finest" draws up to twice as large and adds reflections, softer shadows, and props and lamps that are not in the game's maps. "Realistic" adds the light of a real noon and the exposure of a camera; it does not try to look like CS2.
 
+### Frames per second
+
+Average over the same 15 seconds of a round on Dust II, and in brackets what 99% of the frames reach. Measured in December 2026 on a GeForce RTX 3070 (8 GB) and a Ryzen 7 5700X3D with 32 GB of RAM, without V-sync and with a few other programs open; normally the rate stops at that of your monitor. Other maps, smokes and weather change it.
+
+| First person / bodycam | 1920×1080 | 2560×1440 | 3840×2160 |
+| --- | --- | --- | --- |
+| Fast | **255** (185) / **227** (137) | **208** (143) / **198** (154) | **175** (130) / **156** (120) |
+| Normal | **219** (167) / **170** (130) | **181** (137) / **133** (98) | **129** (91) / **87** (58) |
+| Finest | **86** (39) / **84** (49) | **82** (38) / **81** (32) | **77** (40) / **76** (54) |
+| Realistic | **81** (46) / **79** (47) | **78** (40) / **76** (32) | **98** (74) / **67** (49) |
+
+"Fast" draws at 70% of the size. "Finest" and "Realistic" choose their size as they go, up to twice as large, and leave out effects when that is still too slow. They aim for a steady rate, so their numbers say little about the resolution.
+
 "Finest" and "Realistic" can take more than 8 GB of memory on large maps. When memory runs short the program lowers the quality by itself.
 
 ### Where things are kept
@@ -137,6 +152,8 @@ None of these are part of the repository (see `.gitignore`). If the program ends
 - `src/library.rs` lists the demos and searches for highlights; `board.rs` and `tabs.rs` are the dashboard.
 - `src/movie.rs`, `studio.rs`, `film.rs`, `blur.rs` are frag movies.
 - `src/lang.rs` holds the languages. Every text stands in the source in English and Korean: `tr!("Play", "재생")`.
+
+`assets/icon.svg` is the icon; `icon.ico` holds it in nine sizes and goes into the program.
 
 `parser/` reads demos, in Go, with [demoinfocs-golang](https://github.com/markus-wa/demoinfocs-golang): version 5 for CS2, version 4 for CS:GO. `cmd/csgo` is made from `cmd/cs2` by `gen-csgo.sh`.
 

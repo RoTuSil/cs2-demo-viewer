@@ -1,6 +1,7 @@
 [package]
 name = "demoview"
 version = "0.1.0"
+description = "CS2 Demo Viewer"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -37,6 +38,9 @@ symphonia = { version = "0.6", default-features = false, features = ["mp3"] }
 windows = { version = "0.62", features = ["Win32_Graphics_Dxgi"] }
 winit = "0.30.13"
 zstd = "0.14.6"
+
+[build-dependencies]
+winresource = "0.1"
 
 [profile.dev]
 opt-level = 1
