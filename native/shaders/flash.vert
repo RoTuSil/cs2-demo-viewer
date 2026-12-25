@@ -1,0 +1,2 @@
+uniform mat4 uViewProjection; uniform vec4 uAt; uniform float uTurn; out vec2 vP;
+void main() { vP = position.xy; float s = sin(uTurn), c = cos(uTurn); vec2 q = vec2(c * position.x - s * position.y, s * position.x + c * position.y) * uAt.w; vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); gl_Position = uViewProjection * viewMatrix * vec4(uAt.xyz + right * q.x + up * q.y, 1.0); gl_Position.z = gl_Position.z * 0.02 - gl_Position.w * 0.98; }

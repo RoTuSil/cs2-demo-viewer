@@ -1,0 +1,2 @@
+in vec2 vP; uniform float uGlare; uniform sampler2D tPicture; out vec4 outColor;
+void main() { float r = length(vP); vec4 t = texture(tPicture, vP * 0.5 + 0.5); outColor = vec4((t.rgb * t.a * vec3(4.0, 2.2, 1.25) + vec3(2.4, 1.1, 0.45) * pow(max(1.0 - r, 0.0), 2.2)) * uGlare, 0.0); }

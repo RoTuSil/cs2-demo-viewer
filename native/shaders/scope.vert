@@ -1,0 +1,2 @@
+uniform vec4 uMiddle; uniform vec3 uRight, uUp; uniform mat4 uViewProjection; uniform vec2 uThrough; uniform float uFront; out vec2 vP; out vec3 vAt; out vec4 vClip;
+void main() { vP = position.xy; vAt = uMiddle.xyz + (uRight * vP.x + uUp * vP.y) * uMiddle.w; if (uThrough.y > 0.0 || uFront > 0.0) { gl_Position = uViewProjection * viewMatrix * vec4(vAt, 1.0); gl_Position.z = gl_Position.z * 0.02 - gl_Position.w * 0.98; } else gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); vClip = gl_Position; }

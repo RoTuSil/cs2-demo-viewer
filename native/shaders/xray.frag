@@ -1,0 +1,2 @@
+in vec4 vMark; in vec3 vNormal, vWorld; out vec4 outColor;
+void main() { float r = 1.0 - abs(dot(normalize(vNormal), normalize(cameraPosition - vWorld))); outColor = vec4(vMark.rgb, 0.18 + 0.6 * r * r); }

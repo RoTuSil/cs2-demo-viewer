@@ -1,0 +1,88 @@
+--- a/class.go	2026-12-23 19:03:58.009442900 +0900
++++ b/class.go	2026-12-23 19:03:58.309616000 +0900
+@@ -3,6 +3,7 @@
+ import (
+ 	"fmt"
+ 	"strings"
++	"unsafe"
+ 
+ 	st "github.com/markus-wa/demoinfocs-golang/v5/pkg/demoinfocs/sendtables"
+ )
+@@ -24,6 +25,34 @@
+ 	// fpNameCache. Each key packs up to 4 path components (14 bits each)
+ 	// plus the depth (8 bits) into a uint64.
+ 	fpFlatCache map[uint64]string
++	quick       [512]quickField
++}
++
++// quickField remembers where a field lies. Fields are asked for with the same few constant strings again and again,
++// so the address of the name is enough to find it, without hashing the text. Holding on to the name keeps its address from being used for another.
++type quickField struct {
++	name string
++	fp   *fieldPath
++}
++
++// find returns the place of a field, or nil if entities of this class have none of that name.
++func (c *class) find(name string) *fieldPath {
++	at := unsafe.StringData(name)
++	k := uintptr(unsafe.Pointer(at))
++	q := &c.quick[(k^k>>9)&511]
++	if len(q.name) == len(name) && unsafe.StringData(q.name) == at && q.fp != nil {
++		return q.fp
++	}
++	if !c.serializer.checkFieldName(name) {
++		return nil
++	}
++	fp := newFieldPath()
++	if !c.getFieldPathForName(fp, name) {
++		fp.release()
++		return nil
++	}
++	q.name, q.fp = name, fp
++	return fp
+ }
+ 
+ func (c *class) ID() int {
+--- a/entity.go	2026-12-23 19:03:57.837983300 +0900
++++ b/entity.go	2026-12-23 19:03:58.311129200 +0900
+@@ -168,14 +168,17 @@
+ }
+ 
+ func (e *Entity) PropertyValue(name string) (st.PropertyValue, bool) {
+-	prop := e.Property(name)
+-	if prop == nil {
++	fp := e.class.find(name)
++	if fp == nil {
+ 		return st.PropertyValue{}, false
+ 	}
+ 
+-	v := prop.Value()
++	v := e.state.get(fp)
++	if fs, ok := v.(*fieldState); ok {
++		v = fs.state
++	}
+ 
+-	return v, true
++	return st.PropertyValue{Any: v}, true
+ }
+ 
+ func (e *Entity) PropertyValueMust(name string) st.PropertyValue {
+@@ -208,12 +211,12 @@
+ }
+ 
+ func (e *Entity) Position() r3.Vector {
+-	cellXVal := e.Property(propCellX).Value()
+-	cellYVal := e.Property(propCellY).Value()
+-	cellZVal := e.Property(propCellZ).Value()
+-	offsetXVal := e.Property(propVecX).Value()
+-	offsetYVal := e.Property(propVecY).Value()
+-	offsetZVal := e.Property(propVecZ).Value()
++	cellXVal := e.PropertyValueMust(propCellX)
++	cellYVal := e.PropertyValueMust(propCellY)
++	cellZVal := e.PropertyValueMust(propCellZ)
++	offsetXVal := e.PropertyValueMust(propVecX)
++	offsetYVal := e.PropertyValueMust(propVecY)
++	offsetZVal := e.PropertyValueMust(propVecZ)
+ 
+ 	if cellXVal.Any == nil || cellYVal.Any == nil || cellZVal.Any == nil || offsetXVal.Any == nil || offsetYVal.Any == nil || offsetZVal.Any == nil {
+ 		return r3.Vector{} // CS2 POV demos

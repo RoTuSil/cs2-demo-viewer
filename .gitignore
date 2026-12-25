@@ -1,0 +1,25 @@
+# Made from the game or by the program. `cache` holds Valve's work and must never be shared.
+/cache/
+/work/
+/samples/
+/movies/
+/takes/
+/exports/
+/bin/
+/native/target/
+*.dem
+*.vpk
+*.exe
+
+# The web version that came before
+/old-web/
+
+# Your own settings
+/settings.json
+/view.json
+/lens.json
+/weather.json
+/weather.json.part
+/swaps.json
+/notes.json
+/.claude/
