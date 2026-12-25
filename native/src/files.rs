@@ -10,11 +10,16 @@ use std::sync::OnceLock;
 fn u16_at(b: &[u8], i: usize) -> usize { u16::from_le_bytes([b[i], b[i + 1]]) as usize }
 pub fn u32_at(b: &[u8], i: usize) -> usize { u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as usize }
 
+/// Where Steam says it is installed.
+fn steam() -> Option<String> {
+    use std::os::windows::process::CommandExt; static AT: OnceLock<Option<String>> = OnceLock::new();
+    AT.get_or_init(|| { let o = std::process::Command::new("reg").args(["query", r"HKCU\Software\Valve\Steam", "/v", "SteamPath"]).creation_flags(0x0800_0000).output().ok()?; String::from_utf8_lossy(&o.stdout).lines().find_map(|l| l.split_once("REG_SZ").map(|x| x.1.trim().to_string())).filter(|p| !p.is_empty()) }).clone()
+}
 /// The `game` folder of the installed CS2. CS2_PATH overrides the lookup.
 pub fn find_game() -> Result<PathBuf> {
     let app = Path::new("steamapps/common/Counter-Strike Global Offensive/game");
     let mut places: Vec<PathBuf> = std::env::var_os("CS2_PATH").map(PathBuf::from).into_iter().collect();
-    for steam in std::env::var("STEAM_PATH").ok().into_iter().chain(["C:/Program Files (x86)/Steam".into(), "C:/Program Files/Steam".into()]) {
+    for steam in std::env::var("STEAM_PATH").ok().into_iter().chain(steam()).chain(["C:/Program Files (x86)/Steam".into(), "C:/Program Files/Steam".into()]) {
         let Ok(text) = std::fs::read_to_string(Path::new(&steam).join("steamapps/libraryfolders.vdf")) else { continue };
         for l in text.lines() { let mut q = l.split('"').skip(1).step_by(2); if q.next() == Some("path") { if let Some(p) = q.next() { places.push(Path::new(&p.replace("\\\\", "\\")).join(app)); } } }
     }

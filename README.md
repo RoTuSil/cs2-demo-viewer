@@ -27,13 +27,22 @@ The code is under the [MIT licence](LICENSE); what it builds on is listed in [TH
 
 ## Building
 
-There is no ready-made download. Install these first:
+There is no ready-made download, but building it is one double-click:
+
+1. On GitHub press **Code → Download ZIP** and unpack it, or clone the repository.
+2. Double-click **`build.cmd`**. It looks for the tools it needs, offers to install missing ones, builds the viewer and starts it.
+
+If Windows warns about a file from the internet, choose "More info" and "Run anyway", or unblock the ZIP in its properties before unpacking. The tools take up to 10 GB when none of them is there yet, most of it for Microsoft's C++ compiler. The first build took 4 minutes on an 8-core computer; expect longer on smaller ones. Afterwards open `bin/demoview.exe`.
+
+You do not have to copy any game files. The program finds the CS2 that Steam installed and makes what it needs when you first start it. If it does not find it, set the environment variable `CS2_PATH` to the folder `Counter-Strike Global Offensive/game`.
+
+### By hand
+
+`build.cmd` needs these; with them installed you can also build in Git Bash:
 
 - [Rust](https://rustup.rs) 1.95 or later, and "Desktop development with C++" from the Visual Studio Build Tools
 - [Go](https://go.dev/dl) 1.25.6 or later
 - [Git for Windows](https://git-scm.com)
-
-Then, in Git Bash:
 
 ```sh
 git clone https://github.com/RoTuSil/cs2-demo-viewer.git
@@ -43,8 +52,6 @@ bin/demoview.exe
 ```
 
 `sh build.sh viewer --quick` builds only the viewer, sooner and a little slower to run. `sh build.sh parsers` builds only what reads demos.
-
-You do not have to copy any assets. The program finds the CS2 folder and makes what it needs when you first start it. If it does not find it, set the environment variable `CS2_PATH` to the folder `Counter-Strike Global Offensive/game`.
 
 ## Using it
 

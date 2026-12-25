@@ -1,2 +1,5 @@
 * text=auto eol=lf
+# Windows reads these as they are, also out of a downloaded ZIP.
+*.cmd -text
+*.ps1 -text
 *.pgo binary

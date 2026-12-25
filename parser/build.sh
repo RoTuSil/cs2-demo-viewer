@@ -7,8 +7,11 @@ cd "$(dirname "$0")"
 sh gen-csgo.sh
 export GOARCH=amd64
 name=github.com/markus-wa/demoinfocs-golang/v5
+go mod download
+from="$(go list -m -f '{{.Dir}}' $name)"
+[ -n "$from" ] && [ -d "$from" ] || { echo "$name could not be fetched"; exit 1; }
 to="$(cygpath -m "$(mktemp -d)")"
-mkdir "$to/lib" && cp -r "$(cygpath -u "$(go list -m -f '{{.Dir}}' $name)")/." "$to/lib/" && chmod -R u+w "$to/lib"
+mkdir "$to/lib" && cp -r "$(cygpath -u "$from")/." "$to/lib/" && chmod -R u+w "$to/lib"
 patch -s -d "$to/lib/pkg/demoinfocs/sendtables/sendtablescs2" -p1 < patches/lookup.patch
 cp go.mod go.sum "$to/" && go mod edit -replace "$name=$to/lib" "$to/go.mod"
 go build -modfile "$to/go.mod" -o "$to_dir/parse-cs2.exe" ./cmd/cs2
