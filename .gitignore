@@ -5,6 +5,8 @@
 /movies/
 /takes/
 /exports/
+/dist/
+/parser/.work/
 /bin/
 /native/target/
 *.dem

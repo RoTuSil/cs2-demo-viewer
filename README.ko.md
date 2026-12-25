@@ -27,18 +27,26 @@ CS2와 CS:GO 데모를 3D로 재생하는 프로그램입니다. 맵, 모델, �
 - 디스크 공간: 여는 맵마다 0.5~3GB, 데모마다 데모 크기의 17%쯤
 - 영상을 저장하거나 음악을 넣으려면 [FFmpeg](https://ffmpeg.org): `ffmpeg.exe`를 PATH에 있는 폴더나 `C:\ffmpeg`에 둡니다.
 
-## 빌드
+## 받기
 
-만들어진 실행 파일은 배포하지 않지만, 더블클릭 한 번으로 빌드됩니다.
+1. [Releases](https://github.com/RoTuSil/cs2-demo-viewer/releases/latest)에서 `cs2-demo-viewer-…-windows-x64.zip`을 받습니다.
+2. 공간이 넉넉한 디스크의 새 폴더에 압축을 풉니다. `Program Files`처럼 쓰기가 막힌 곳은 피하세요.
+3. `bin/demoview.exe`를 엽니다.
+
+서명되지 않은 프로그램이라 Windows가 경고할 수 있습니다. "추가 정보 → 실행"을 누르면 됩니다.
+
+게임 파일을 따로 넣을 필요는 없습니다. Steam으로 설치한 CS2를 찾아 처음 켤 때 필요한 것을 만듭니다. 찾지 못하면 환경 변수 `CS2_PATH`에 `Counter-Strike Global Offensive/game` 폴더를 적으세요.
+
+## 직접 빌드하기
+
+이것도 더블클릭 한 번이면 됩니다.
 
 1. GitHub에서 **Code → Download ZIP**을 눌러 받아 압축을 풀거나, 저장소를 클론합니다.
 2. **`build.cmd`**를 더블클릭합니다. 필요한 도구를 찾고, 없는 것은 물어본 뒤 설치하고, 빌드해서 뷰어를 켭니다.
 
-인터넷에서 받은 파일이라는 경고가 나오면 "추가 정보 → 실행"을 누르거나, 압축을 풀기 전에 ZIP 파일의 속성에서 차단을 해제하세요. 도구가 하나도 없으면 최대 10GB가 필요하고, 대부분은 Microsoft의 C++ 컴파일러입니다. 첫 빌드는 8코어 PC에서 4분 걸렸고, 더 느린 PC에서는 오래 걸립니다. 그 뒤로는 `bin/demoview.exe`를 열면 됩니다.
+도구가 하나도 없으면 최대 10GB가 필요하고, 대부분은 Microsoft의 C++ 컴파일러입니다. 첫 빌드는 8코어 PC에서 4분 걸렸고, 더 느린 PC에서는 오래 걸립니다. 그 뒤로는 `bin/demoview.exe`를 열면 됩니다.
 
-게임 파일을 따로 넣을 필요는 없습니다. Steam으로 설치한 CS2를 찾아 처음 켤 때 필요한 것을 만듭니다. 찾지 못하면 환경 변수 `CS2_PATH`에 `Counter-Strike Global Offensive/game` 폴더를 적으세요.
-
-### 직접 빌드하기
+### 명령으로 빌드하기
 
 `build.cmd`가 쓰는 도구는 이것들입니다. 설치되어 있으면 Git Bash에서 직접 빌드할 수도 있습니다.
 
@@ -53,7 +61,7 @@ sh build.sh
 bin/demoview.exe
 ```
 
-`sh build.sh viewer --quick`은 뷰어만 더 빨리 빌드합니다(실행은 조금 느림). `sh build.sh parsers`는 데모 파서만 빌드합니다.
+`sh build.sh viewer --quick`은 뷰어만 더 빨리 빌드합니다(실행은 조금 느림). `sh build.sh parsers`는 데모 파서만 빌드합니다. `sh release/make.sh`는 배포용 ZIP을 만듭니다.
 
 ## 사용법
 

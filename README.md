@@ -25,16 +25,24 @@ The code is under the [MIT licence](LICENSE); what it builds on is listed in [TH
 - Free disk space: 0.5 to 3 GB for every map you open, and about 17% of the size of every demo
 - [FFmpeg](https://ffmpeg.org) for exporting videos and reading music: `ffmpeg.exe` in a folder on the PATH, or in `C:\ffmpeg`
 
-## Building
+## Getting it
 
-There is no ready-made download, but building it is one double-click:
+1. Download `cs2-demo-viewer-…-windows-x64.zip` from [Releases](https://github.com/RoTuSil/cs2-demo-viewer/releases/latest).
+2. Unpack it into a folder of its own that you can write to (not `Program Files`), on a disk with enough room.
+3. Start `bin/demoview.exe`.
+
+The program is not signed, so Windows may warn about it; choose "More info" and "Run anyway".
+
+You do not have to copy any game files. The program finds the CS2 that Steam installed and makes what it needs when you first start it. If it does not find it, set the environment variable `CS2_PATH` to the folder `Counter-Strike Global Offensive/game`.
+
+## Building it yourself
+
+This, too, is one double-click:
 
 1. On GitHub press **Code → Download ZIP** and unpack it, or clone the repository.
 2. Double-click **`build.cmd`**. It looks for the tools it needs, offers to install missing ones, builds the viewer and starts it.
 
-If Windows warns about a file from the internet, choose "More info" and "Run anyway", or unblock the ZIP in its properties before unpacking. The tools take up to 10 GB when none of them is there yet, most of it for Microsoft's C++ compiler. The first build took 4 minutes on an 8-core computer; expect longer on smaller ones. Afterwards open `bin/demoview.exe`.
-
-You do not have to copy any game files. The program finds the CS2 that Steam installed and makes what it needs when you first start it. If it does not find it, set the environment variable `CS2_PATH` to the folder `Counter-Strike Global Offensive/game`.
+The tools take up to 10 GB when none of them is there yet, most of it for Microsoft's C++ compiler. The first build took 4 minutes on an 8-core computer; expect longer on smaller ones. Afterwards open `bin/demoview.exe`.
 
 ### By hand
 
@@ -51,7 +59,7 @@ sh build.sh
 bin/demoview.exe
 ```
 
-`sh build.sh viewer --quick` builds only the viewer, sooner and a little slower to run. `sh build.sh parsers` builds only what reads demos.
+`sh build.sh viewer --quick` builds only the viewer, sooner and a little slower to run. `sh build.sh parsers` builds only what reads demos. `sh release/make.sh` makes the ZIP for a release.
 
 ## Using it
 

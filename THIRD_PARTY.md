@@ -39,7 +39,7 @@ The colour curve of the quality "Realistic" (`photograph` in `native/shaders/fin
 - Rust crates listed in `native/Cargo.toml` and `native/Cargo.lock`: MIT, Apache-2.0, BSD, Zlib, ISC, BSL-1.0, Unicode-3.0, and MPL-2.0 for `symphonia`.
 - Go modules listed in `parser/go.mod`, demoinfocs-golang (MIT) among them.
 
-Whoever passes on a built program has to add the licences of these.
+`python release/licenses.py` writes the licences of all of these; a release holds them in `LICENSES.txt`.
 
 ## Used if it is there
 
