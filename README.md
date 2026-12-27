@@ -13,7 +13,7 @@ The code is under the [MIT licence](LICENSE); what it builds on is listed in [TH
 ## What it does
 
 - **Views:** first person, head, bodycam (with aiming over the sights), third person, free camera, and a small view of the opponent.
-- **Dashboard:** scoreboard with ADR, KAST and rating, a 2D view, heatmaps, grenades, duels, weapons, economy, chat, export to CSV and JSON.
+- **Dashboard:** scoreboard with ranks (competitive, Wingman and Premier, and what the match changed), ADR, KAST and rating, a 2D view, heatmaps, grenades, duels, weapons, economy, chat, export to CSV and JSON.
 - **Highlights:** aces, clutches, kill streaks, no-scopes, wallbangs, prefires, peek kills and more, across all demos, by player, map, weapon, or an area you draw on the map. They play one after another, from demo to demo.
 - **Frag movies:** scenes with their own camera, speed, slow motion, weather, text and skins; music with beat detection; depth of field and motion blur; export as a video up to 8K.
 - **Picture:** volumetric smokes that bullets and grenades cut through, fire, water, weather, breaking glass and moving doors, and four levels of quality up to "Realistic".
@@ -149,7 +149,7 @@ None of these are part of the repository (see `.gitignore`). If the program ends
 - `src/actors.rs`, `anim.rs`, `action.rs`, `ragdoll.rs`, `recoil.rs`, `cuffs.rs` move the players and their weapons.
 - `src/smoke.rs`, `fire.rs`, `shots.rs`, `weather.rs`, `zeus.rs`, `things.rs` are effects and things that break.
 - `src/sound.rs`, `acoustics.rs` mix the sound and find its way by ray tracing.
-- `src/library.rs` lists the demos and searches for highlights; `board.rs` and `tabs.rs` are the dashboard.
+- `src/library.rs` lists the demos and searches for highlights; `board.rs` and `tabs.rs` are the dashboard, `ranks.rs` the ranks on it.
 - `src/movie.rs`, `studio.rs`, `film.rs`, `blur.rs` are frag movies.
 - `src/lang.rs` holds the languages. Every text stands in the source in English and Korean: `tr!("Play", "재생")`.
 
@@ -164,6 +164,7 @@ bin/demoview.exe --shots <demo id> 1280x720 <tick>,<player>,eyes out.png   # a m
 bin/demoview.exe --convert de_mirage     # convert a map
 bin/demoview.exe --parse-all             # parse all demos
 bin/demoview.exe --board all <demo id>   # the numbers of the dashboard
+bin/demoview.exe --tables <folder> <demo id>   # the files that "Export" writes
 bin/demoview.exe --names <word>...       # files of the game with these words in their names
 ```
 

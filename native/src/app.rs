@@ -325,7 +325,7 @@ impl App {
         // A scene played by hand has no score to show: it starts at once.
         if library::is_take(&meta) { self.begin = library::take_start(&self.home, &meta.id).map(|(k, s)| (Some(k), Some(s))); self.play(meta, None); return; }
         let (got, progress) = read(&self.home, meta.clone()); let there = !self.version.is_empty() && library::map_ready(&self.home, &meta.map, &self.version);
-        self.ahead = Some(Ahead { id: meta.id.clone(), got, progress, demo: None, at: 0, work: Work::ready(), ready: false, placed: !there, tries: 0 }); let was = self.shelf.board.take(); let mut b = Board::new(meta); if let Some(w) = was { b.keep(w); } self.shelf.board = Some(b);
+        self.ahead = Some(Ahead { id: meta.id.clone(), got, progress, demo: None, at: 0, work: Work::ready(), ready: false, placed: !there, tries: 0 }); let was = self.shelf.board.take(); let mut b = Board::new(&self.home, meta); if let Some(w) = was { b.keep(w); } self.shelf.board = Some(b);
     }
 
     fn open_file(&mut self, f: PathBuf) { match library::open(&self.home, &f) { Ok(d) => { self.shelf.note.clear(); if matches!(self.mode, Mode::Shelf) && self.stage.is_some() { self.board(d); } else { if matches!(self.mode, Mode::Watching(_)) { self.leave(); self.board(d); } else { self.play(d, None); } } self.rescan(); } Err(e) => { self.shelf.note = format!("{e:#}"); if !matches!(self.mode, Mode::Preparing(_)) { self.leave(); } } } }

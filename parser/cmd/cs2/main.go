@@ -16,8 +16,9 @@ import (
 func main() {
 	sight := len(os.Args) == 4 && os.Args[1] == "--scan" && os.Args[2] == "--sight"
 	look := sight || len(os.Args) == 3 && os.Args[1] == "--scan"
-	if len(os.Args) != 2 && !look {
-		fmt.Fprintln(os.Stderr, "usage: parser [--scan [--sight]] <demo>")
+	rank := len(os.Args) == 3 && os.Args[1] == "--ranks"
+	if len(os.Args) != 2 && !look && !rank {
+		fmt.Fprintln(os.Stderr, "usage: parser [--scan [--sight] | --ranks] <demo>")
 		os.Exit(2)
 	}
 	f, err := os.Open(os.Args[len(os.Args)-1])
@@ -26,6 +27,12 @@ func main() {
 		os.Exit(1)
 	}
 	defer f.Close()
+	if rank {
+		if err := ranks(f, os.Stdout); err != nil {
+			os.Exit(3)
+		}
+		return
+	}
 	if look {
 		if err := scan(f, os.Stdout, sight); err != nil {
 			os.Exit(3)

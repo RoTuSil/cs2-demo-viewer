@@ -35,6 +35,7 @@ mod play;
 mod post;
 mod probes;
 mod ragdoll;
+mod ranks;
 mod recoil;
 mod shade;
 mod short;
@@ -546,6 +547,8 @@ fn main() -> Result<()> {
         println!("{id} {} {} rounds {}, counted {:?}, told {:?}, players {} and {}, {ms:.1} ms", s.teams.iter().flatten().count(), s.turns.len(), s.parts.iter().map(|p| format!("{}:{}", p[0], p[1])).collect::<Vec<_>>().join(" "), s.counted, s.told, s.teams[0].len(), s.teams[1].len());
         if all { for r in s.teams.iter().flatten() { println!("   {:>2} {:<24} {:>3} {:>3} {:>3}  {:>5.1} {:>3} {:>4.0}% {:.2}", r.slot, r.name, r.kills, r.deaths, r.assists, r.damage, r.heads, r.kast * 100.0, r.rating); } }
     } return Ok(()); }
+    // `--tables <folder> <demo id>`: what "Export" writes, into a folder of one's own choice.
+    if args.first().is_some_and(|a| a == "--tables") { let m = library::scan(&home()).into_iter().find(|m| m.id == args[2]).ok_or_else(|| anyhow::anyhow!("not there"))?; let ranks = ranks::read(&home(), &m); let mut s = board::Sum::new(&std::rc::Rc::new(demo::Demo::load(&home(), m, &Default::default())?)); s.ranks = ranks; println!("{} files", tabs::write(&s, std::path::Path::new(&args[1]))?); return Ok(()); }
     // `--event <file.vsndevts> <name>...`: sound events of the game as they are written, with what they are based on.
     if args.first().is_some_and(|a| a == "--event") { let game = files::find_game()?; let f = files::GameFiles::open(&game, &[])?; let b = f.read(&format!("{}_c", args[1])).ok_or_else(|| anyhow::anyhow!("not there"))?; let k = kv3::parse(files::block(&b, b"DATA").unwrap_or(&b))?;
         for n in &args[2..] { if n == "list" { if let kv3::Kv::Map(m) = &k { let mut l: Vec<_> = m.keys().collect(); l.sort(); println!("{l:?}"); } continue; } let mut n = n.clone(); while !n.is_empty() { println!("== {n}: {:?}", k[n.as_str()]); n = k[n.as_str()]["base"].text().to_string(); } } return Ok(()); }

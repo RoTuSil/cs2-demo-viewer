@@ -2,6 +2,7 @@
 use crate::lang::Says;
 use crate::app::{Act, clock};
 use crate::demo::{Demo, Kill, Meta, after};
+use crate::ranks::{Rank, Ranks};
 use crate::ui::{CT, DIM, HIT, INK, LIST, OVER, RULE, T, TEXT, bold, button, day, line, plain, why, width};
 use egui::{Align2, Color32, CursorIcon, Key, Painter, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use std::rc::Rc;
@@ -18,7 +19,8 @@ pub struct Turn { pub n: usize, pub from: f64, pub live: f64, pub end: f64, pub 
 #[derive(Clone)]
 pub struct Best { pub turn: usize, pub slot: usize, pub name: String, pub text: String, pub tick: f64, worth: f32 }
 pub struct Sum { pub teams: [Vec<Row>; 2], pub names: [String; 2], pub score: [usize; 2], /// Counted from the rounds, and what the demo says at its end.
-    pub counted: [usize; 2], pub told: Option<[usize; 2]>, pub parts: Vec<[usize; 2]>, pub turns: Vec<Turn>, pub best: Vec<Best>, pub seconds: f64, pub demo: Rc<Demo> }
+    pub counted: [usize; 2], pub told: Option<[usize; 2]>, pub parts: Vec<[usize; 2]>, pub turns: Vec<Turn>, pub best: Vec<Best>, pub seconds: f64, pub demo: Rc<Demo>, /// By Steam numbers, once they have been read.
+    pub ranks: std::collections::HashMap<String, Rank> }
 
 /// How long after a death its avenging still counts, in seconds.
 const TRADE: f64 = 5.0;
@@ -77,16 +79,17 @@ impl Sum {
 // An ace that was a clutch as well is one scene.
         let mut l: Vec<Best> = vec![]; for b in best { match l.iter_mut().find(|x| x.turn == b.turn && x.slot == b.slot) { Some(x) => { x.text = format!("{}, {}", x.text, b.text); x.tick = x.tick.min(b.tick); x.worth += b.worth; } None => l.push(b) } }
         let mut best = l; best.sort_by(|a, b| b.worth.total_cmp(&a.worth)); best.truncate(10); best.sort_by_key(|b| b.turn);
-        let counted = count(&turns); Sum { counted, told: last, teams, names, score, parts, turns, best, seconds: (d.last - d.first) / d.rate, demo: d.clone() }
+        let counted = count(&turns); Sum { counted, told: last, teams, names, score, parts, turns, best, seconds: (d.last - d.first) / d.rate, demo: d.clone(), ranks: Default::default() }
     }
+    pub fn rank(&self, r: &Row) -> Option<&Rank> { self.ranks.get(&self.demo.players[r.slot].steam) }
 }
 
 /// The page of one demo. `sort`: by which column.
-pub struct Board { pub meta: Meta, pub sum: Option<Sum>, pub failed: Option<String>, pub rounds: usize, pub began: std::time::Instant, sort: usize, pub more: crate::tabs::More }
+pub struct Board { pub meta: Meta, pub sum: Option<Sum>, pub failed: Option<String>, pub rounds: usize, pub began: std::time::Instant, sort: usize, pub more: crate::tabs::More, ranks: Ranks }
 impl Board {
     /// Goes on with the page and the order that the one before had.
     pub fn keep(&mut self, was: Board) { self.sort = was.sort; self.more.tab = was.more.tab; }
-    pub fn new(meta: Meta) -> Board { Board { meta, sum: None, failed: None, rounds: 0, began: std::time::Instant::now(), sort: 7, more: Default::default() } } }
+    pub fn new(home: &std::path::Path, meta: Meta) -> Board { Board { ranks: Ranks::start(home, &meta), meta, sum: None, failed: None, rounds: 0, began: std::time::Instant::now(), sort: 7, more: Default::default() } } }
 
 /// Lighter for more kills; one tint throughout, as it is an amount.
 fn shade(n: usize) -> (Color32, Color32) { match n { 0 => (Color32::TRANSPARENT, DIM), 1 => (Color32::from_rgb(0x33, 0x40, 0x39), TEXT), 2 => (Color32::from_rgb(0x53, 0x65, 0x5b), TEXT), 3 => (Color32::from_rgb(0x82, 0x96, 0x89), INK), 4 => (Color32::from_rgb(0xb6, 0xc2, 0xb5), INK), _ => (Color32::from_rgb(0xf1, 0xec, 0xdc), INK) } }
@@ -106,6 +109,7 @@ fn value(r: &Row, c: usize) -> (String, f32) {
 pub fn page(ui: &mut Ui, b: &mut Board, notes: &mut crate::library::Notes, near: &[Option<Meta>; 2], acts: &mut Vec<Act>) {
     let full = ui.max_rect(); ui.painter().rect_filled(full, 0, INK); let p = ui.painter().clone();
     let w = 1360f32.min(full.width() - 48.0); let area = Rect::from_min_max(pos2(full.center().x - w / 2.0, full.top() + 26.0), pos2(full.center().x + w / 2.0, full.bottom()));
+    b.ranks.look(ui.ctx()); if let Some(s) = &mut b.sum && s.ranks.len() != b.ranks.of.len() { s.ranks = b.ranks.of.clone(); }
     let play = |tick: Option<f64>, slot: Option<usize>| Act::Begin(b.meta.clone(), tick, slot);
     if button(ui, Rect::from_min_size(area.min, vec2(64.0, 34.0)), "board back", tr!("Back", "목록"), false).on_hover_text(tr!("Back to the list of demos (Esc)", "데모 목록으로 돌아갑니다 (Esc)")).clicked() || !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_pressed(Key::Escape)) { acts.push(Act::Shut); }
     let go = Rect::from_min_size(pos2(area.right() - 150.0, area.top()), vec2(150.0, 42.0)); let x = ui.interact(go, ui.scope_id().with("board go"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(tr!("Watch from the first round (Enter)", "첫 라운드부터 봅니다 (Enter)"));
@@ -123,10 +127,13 @@ pub fn page(ui: &mut Ui, b: &mut Board, notes: &mut crate::library::Notes, near:
     let y = crate::tabs::names(ui, &mut b.more, s, pos2(area.left(), area.top() + 56.0), area.right()); let w_ = width(ui, tr!("Export", "내보내기"), plain(14.0)) + 24.0; if button(ui, Rect::from_min_size(pos2(area.right() - w_, area.top() + 56.0), vec2(w_, 28.0)), "board export", tr!("Export", "내보내기"), false).on_hover_text(tr!("Saves tables of players, rounds, kills, grenades and weapons as CSV, which opens in Excel, and JSON", "선수, 라운드, 킬, 수류탄, 무기 표를 엑셀에서 열리는 CSV와 JSON으로 저장합니다")).clicked() { crate::tabs::export(&mut b.more, s, &b.meta.name); }
     if let Some(t) = crate::tabs::note(&b.more) { p.text(pos2(area.right() - w_ - 12.0, area.top() + 70.0), Align2::RIGHT_CENTER, t, plain(13.0), TEXT); }
     let body = Rect::from_min_max(pos2(area.left(), y + 14.0), pos2(area.right(), full.bottom())); let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("board"));
-    if b.more.tab != crate::tabs::Tab::Score { crate::tabs::page(&mut inner, &mut b.more, s, &play, acts); return; } let mut sort = b.sort; egui::ScrollArea::vertical().auto_shrink(false).show(&mut inner, |ui| table(ui, s, &mut sort, w, &play, acts)); b.sort = sort;
+    if b.more.tab != crate::tabs::Tab::Score { crate::tabs::page(&mut inner, &mut b.more, s, &play, acts); return; } let mut sort = b.sort; egui::ScrollArea::vertical().auto_shrink(false).show(&mut inner, |ui| table(ui, s, &b.ranks, &mut sort, w, &play, acts)); b.sort = sort;
 }
 
-fn table(ui: &mut Ui, s: &Sum, sort: &mut usize, w: f32, play: &dyn Fn(Option<f64>, Option<usize>) -> Act, acts: &mut Vec<Act>) {
+/// Behind the other columns when it is about the order, though it stands before them.
+const RANK: usize = COLUMNS.len();
+
+fn table(ui: &mut Ui, s: &Sum, ranks: &Ranks, sort: &mut usize, w: f32, play: &dyn Fn(Option<f64>, Option<usize>) -> Act, acts: &mut Vec<Act>) {
     let (n, d) = (s.turns.len(), &s.demo); let p = ui.painter().clone(); let names: [String; 2] = std::array::from_fn(|g| if s.names[g].is_empty() { [tr!("Started as T", "테러리스트로 시작"), tr!("Started as CT", "대테러리스트로 시작")][g].into() } else { s.names[g].clone() });
     // The result.
     let (r, _) = ui.allocate_exact_size(vec2(w, 96.0), Sense::hover()); let c = pos2(r.center().x, r.top() + 34.0); p.text(c, Align2::CENTER_CENTER, ":", bold(36.0), DIM);
@@ -134,18 +141,20 @@ fn table(ui: &mut Ui, s: &Sum, sort: &mut usize, w: f32, play: &dyn Fn(Option<f6
         let x = if g == 0 { q.left() - 22.0 } else { q.right() + 22.0 }; let q = line(&p, pos2(x, c.y), w / 2.0 - 160.0, &names[g], bold(17.0), if ahead { TEXT } else { DIM }, side); let x = if g == 0 { q.left() - 14.0 } else { q.right() + 14.0 }; p.rect_filled(Rect::from_center_size(pos2(x, c.y), vec2(4.0, 20.0)), 1, hue(2 + g as u8)); }
     let parts: Vec<String> = s.parts.iter().enumerate().map(|(i, x)| format!("{} {} : {}", match i { 0 => tr!("1st half", "전반").into(), 1 => tr!("2nd half", "후반").into(), i if s.parts.len() > 3 => trf!("Overtime {}", "{}차 연장", i - 1), _ => tr!("Overtime", "연장").into() }, x[0], x[1])).collect(); p.text(pos2(c.x, r.top() + 72.0), Align2::CENTER_CENTER, parts.join("     "), plain(13.0), DIM);
     // One table for each team, with a square for every round.
-    let stats: f32 = COLUMNS.iter().map(|c| c.2).sum(); let name = 176.0; let grid = name + stats + 18.0; let row = 30.0; let swaps: Vec<usize> = (0..n).map(|i| (1..=i).filter(|j| s.turns[*j].sides != s.turns[*j - 1].sides).count()).collect(); let cw = ((w - grid - 8.0 * swaps.last().copied().unwrap_or(0) as f32) / n.max(1) as f32).min(30.0); let at = |r: Rect, i: usize| Rect::from_min_size(pos2(r.left() + grid + i as f32 * cw + 8.0 * swaps[i] as f32, r.top()), vec2(cw, r.height()));
+    let stats: f32 = COLUMNS.iter().map(|c| c.2).sum(); let name = 176.0; let badge = if ranks.any() { 74.0 } else { 0.0 }; let grid = name + badge + stats + 18.0; let row = 30.0; let swaps: Vec<usize> = (0..n).map(|i| (1..=i).filter(|j| s.turns[*j].sides != s.turns[*j - 1].sides).count()).collect(); let cw = ((w - grid - 8.0 * swaps.last().copied().unwrap_or(0) as f32) / n.max(1) as f32).min(30.0); let at = |r: Rect, i: usize| Rect::from_min_size(pos2(r.left() + grid + i as f32 * cw + 8.0 * swaps[i] as f32, r.top()), vec2(cw, r.height()));
     for g in 0..2 {
-        let mut l: Vec<&Row> = s.teams[g].iter().collect(); l.sort_by(|a, b| value(b, *sort).1.total_cmp(&value(a, *sort).1).then(b.rating.total_cmp(&a.rating)));
+        let mut l: Vec<&Row> = s.teams[g].iter().collect(); let by = |r: &Row| if *sort == RANK { s.rank(r).map_or(-1.0, |x| x.rank as f32) } else { value(r, *sort).1 }; l.sort_by(|a, b| by(b).total_cmp(&by(a)).then(b.rating.total_cmp(&a.rating)));
         // What the columns are. Between the teams stands who won each round.
         let (h, _) = ui.allocate_exact_size(vec2(w, 26.0), Sense::hover()); p.rect_filled(Rect::from_min_size(pos2(h.left(), h.center().y - 7.0), vec2(4.0, 14.0)), 1, hue(2 + g as u8)); line(&p, pos2(h.left() + 12.0, h.center().y), name - 20.0, &names[g], bold(13.0), TEXT, Align2::LEFT_CENTER); let mut x = h.left() + name;
+        if badge > 0.0 { let q = Rect::from_min_size(pos2(x, h.top()), vec2(badge, h.height())); let y = ui.interact(q, ui.scope_id().with(("col", g, RANK)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(tr!("Rank before the match. An arrow shows that the match changed it.", "경기 전 랭크입니다. 화살표는 이 경기로 랭크가 바뀌었다는 뜻입니다.")); p.text(q.left_center(), Align2::LEFT_CENTER, tr!("Rank", "랭크"), if *sort == RANK { bold(12.0) } else { plain(12.0) }, if *sort == RANK || y.hovered() { TEXT } else { DIM }); if y.clicked() { *sort = RANK; } x += badge; }
         for (i, (t, about, wide)) in COLUMNS.iter().enumerate() { let q = Rect::from_min_size(pos2(x, h.top()), vec2(*wide, h.height())); let y = ui.interact(q, ui.scope_id().with(("col", g, i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(about.now()); p.text(q.right_center() - vec2(4.0, 0.0), Align2::RIGHT_CENTER, t.now(), if *sort == i { bold(12.0) } else { plain(12.0) }, if *sort == i || y.hovered() { TEXT } else { DIM }); if y.clicked() { *sort = i; } x += wide; }
         for (i, t) in s.turns.iter().enumerate() { if g == 0 { let q = at(h, i); let y = ui.interact(q, ui.scope_id().with(("turn", i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand); if y.hovered() { p.rect_filled(q.shrink(1.0), 2, OVER); } p.text(q.center(), Align2::CENTER_CENTER, t.n, plain(if cw < 18.0 { 9.0 } else { 11.0 }), if y.hovered() { TEXT } else { DIM }); if y.on_hover_text(trf!("Watch from round {}", "{}라운드부터 보기", t.n)).clicked() { acts.push(play(Some(t.live - 2.0 * d.rate), None)); } } }
         for r in l {
             let (q, _) = ui.allocate_exact_size(vec2(w, row - ui.spacing().item_spacing.y), Sense::hover()); let q = q.expand2(vec2(0.0, ui.spacing().item_spacing.y / 2.0)); p.line_segment([q.left_bottom(), q.right_bottom()], Stroke::new(1.0, Color32::from_rgb(0x1f, 0x28, 0x24)));
-            let y = ui.interact(Rect::from_min_size(q.min, vec2(name + stats, q.height())), ui.scope_id().with(("row", r.slot)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand); if y.hovered() { p.rect_filled(q, 0, Color32::from_rgb(0x18, 0x20, 0x1d)); }
-            line(&p, pos2(q.left() + 12.0, q.center().y), name - 20.0, &r.name, plain(14.0), TEXT, Align2::LEFT_CENTER); if y.on_hover_text(trf!("Watch {} from the start", "{}의 시점으로 처음부터 보기", r.name)).clicked() { acts.push(play(None, Some(r.slot))); }
-            let mut x = q.left() + name; for (i, (_, _, wide)) in COLUMNS.iter().enumerate() { p.text(pos2(x + wide - 4.0, q.center().y), Align2::RIGHT_CENTER, value(r, i).0, if *sort == i { bold(14.0) } else { plain(14.0) }, if *sort == i || i < 2 { TEXT } else { DIM }); x += wide; }
+            let y = ui.interact(Rect::from_min_size(q.min, vec2(name + badge + stats, q.height())), ui.scope_id().with(("row", r.slot)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand); if y.hovered() { p.rect_filled(q, 0, Color32::from_rgb(0x18, 0x20, 0x1d)); }
+            line(&p, pos2(q.left() + 12.0, q.center().y), name - 20.0, &r.name, plain(14.0), TEXT, Align2::LEFT_CENTER); let rank = s.rank(r); let on = Rect::from_min_size(pos2(q.left() + name, q.top()), vec2(badge, q.height())); let over = rank.is_some() && ui.input(|i| i.pointer.hover_pos()).is_some_and(|m| on.contains(m)); if let Some(x) = rank { ranks.show(&p, on, x); ui.interact(on, ui.scope_id().with(("rank", r.slot)), Sense::hover()).on_hover_text(x.told()); }
+            if (if over { y } else { y.on_hover_text(trf!("Watch {} from the start", "{}의 시점으로 처음부터 보기", r.name)) }).clicked() { acts.push(play(None, Some(r.slot))); }
+            let mut x = q.left() + name + badge; for (i, (_, _, wide)) in COLUMNS.iter().enumerate() { p.text(pos2(x + wide - 4.0, q.center().y), Align2::RIGHT_CENTER, value(r, i).0, if *sort == i { bold(14.0) } else { plain(14.0) }, if *sort == i || i < 2 { TEXT } else { DIM }); x += wide; }
             for (i, c) in r.cells.iter().enumerate().filter(|c| c.1.there) {
                 let t = &s.turns[i]; let z = at(q, i).shrink2(vec2(1.0, 3.0)); let k = c.kills.len(); let (fill, ink) = shade(k); let y = ui.interact(at(q, i), ui.scope_id().with(("cell", r.slot, i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
                 if k > 0 { p.rect_filled(z, 3, fill); p.text(z.center(), Align2::CENTER_CENTER, k, bold(if cw < 18.0 { 10.0 } else { 12.0 }), ink); } else if !c.died { p.circle_filled(z.center(), 1.5, RULE); }
